@@ -17,6 +17,10 @@ permissions: {}
 jobs:
   build:
     name: Build extension
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'jpcl/vsc/v') || startsWith(github.ref_name, 'v')
+    defaults:
+      run:
+        working-directory: jpcl/VSC
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,7 +47,8 @@ jobs:
         if: github.event_name == 'release'
         run: |
           version=$(node -p "require('./package.json').version")
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${GITHUB_REF_NAME#jpcl/vsc/}"
+          tag="${tag#v}"
           echo "package.json: $version / tag: $tag"
           if [ "$version" != "$tag" ]; then
             echo "::error::package.json version ($version) does not match the release tag ($tag)"
@@ -57,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: vsix
-          path: "*.vsix"
+          path: "jpcl/VSC/*.vsix"
           if-no-files-found: error
 
   marketplace:
@@ -82,7 +87,7 @@ jobs:
       - name: Publish
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx --yes @vscode/vsce@3 publish --packagePath *.vsix
+        run: npx --yes @vscode/vsce@4 publish --packagePath *.vsix
 
   open-vsx:
     name: Publish to Open VSX

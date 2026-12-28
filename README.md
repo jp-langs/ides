@@ -1,82 +1,43 @@
-# JPCL for Visual Studio Code
+<!-- README.md -->
+# JPCL editor plugins
 
-Language support for `.jp` files, the configuration format that borrows TOML's
-sections and JSON's nesting.
+Build the Vim, Neovim and Sublime Text packages from the repository root
+with `python3 scripts/package-editors.py`. CI also uploads them as
+`jpcl-editors`. Syntax highlighting works without a language server.
 
-```jp
-[SERVER_ID]
-config: {
-  disabled_channels:,
-  disabled_users: [9892, 82082, 8209]
-}
-```
-
-## Features
-
-- **Syntax highlighting** for sections, keys, strings and their escapes,
-  numbers (including `0xff`, `1_000`, `inf`), keywords and comments. Invalid
-  escapes such as `\q` are marked.
-- **Live error checking.** Errors are underlined as you type, using the same
-  parser as the [`jpcl`](https://www.npmjs.com/package/jpcl) package,
-  so the editor and your program always agree about what is valid.
-- **Outline, breadcrumbs and Go to Symbol** (`Ctrl+Shift+O`) for sections and
-  keys, nested objects included.
-- **Folding** for sections, multi-line objects and arrays, and comment blocks.
-- **Format Document** in the canonical style that `jpcl fmt` writes.
-- **Preview as JSON**, from the editor title bar or the Command Palette.
-- Comment toggling, bracket matching, auto-closing and indentation.
-
-## Formatting and comments
-
-The formatter rewrites the whole file from its parsed data, and comments are
-not part of that data. To avoid silently deleting your notes, **Format Document
-does nothing on a file that contains comments** and tells you why. If you
-would rather format anyway, turn on `jpcl.format.allowDroppingComments`.
-
-## Settings
-
-| Setting | Default | |
+| Editor | Installation | Optional language server |
 | --- | --- | --- |
-| `jpcl.validate.enable` | `true` | Check files for errors as you type. |
-| `jpcl.duplicateKeys` | `"error"` | `"error"`, `"first"` or `"last"`: how repeated keys are treated. |
-| `jpcl.format.width` | `88` | Column budget for keeping an array on one line. |
-| `jpcl.format.sortKeys` | `false` | Sort keys alphabetically when formatting. |
-| `jpcl.format.allowDroppingComments` | `false` | Allow formatting files that contain comments. |
+| [VS Code](jpcl/VSC/README.md) | Install the VSIX from the CI artifact | Set `jpcl.server.path` to the executable and reload |
+| Vim 8+ | Extract `artifacts/jpcl-vim.zip` into `~/.vim/pack/jpcl/start/jpcl/` | See vim-lsp below |
+| Neovim | Extract the same archive into `~/.local/share/nvim/site/pack/jpcl/start/jpcl/` | On 0.11+, add `vim.lsp.enable('jpcl')` to init.lua |
+| Sublime Text | Copy `artifacts/JPCL.sublime-package` into Installed Packages | Install LSP and merge [these settings](jpcl/Sublime/LSP.example.json) into LSP.sublime-settings |
 
-Indentation follows the editor's tab size for the file.
+The language server is currently private. If you have access, follow the
+server README to install its local package. Ensure
+`jpcl-lsp` is on the editor's PATH. For Vim with the vim-lsp plugin use
+
+```vim
+if executable('jpcl-lsp')
+  augroup jpcl_server
+    autocmd!
+    autocmd User lsp_setup call lsp#register_server({
+          \ 'name': 'jpcl',
+          \ 'cmd': {server_info -> ['jpcl-lsp', '--stdio']},
+          \ 'allowlist': ['jpcl'],
+          \ })
+  augroup END
+endif
+```
 
 ## Development
 
-```bash
-bun install
-bun run build
-bun run test          # outline unit tests + grammar snapshots
-bun run typecheck
-```
+Run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`
+and `bun run package` inside `jpcl/VSC`. The build copies the shared icons
+from `images/`. F5 opens the repository examples.
 
-Open this folder in VS Code and press **F5** to launch a window with the
-extension loaded and the `examples/` folder open. `examples/broken.jp` shows the
-error checking.
+From the repository root, run `vim -Nu NONE -n -es -S tests/editor.vim`
+and `nvim --headless -u NONE -n -S tests/editor.vim`.
 
-After an intentional grammar change, review and accept the new snapshots with
-`bun run test:grammar:update`.
-
-### Cutting a release
-
-```bash
-# bump "version" in package.json and add a CHANGELOG.md entry
-git commit -am "Release 1.1.2"
-git tag v1.1.2
-git push --follow-tags
-```
-
-Then publish a GitHub Release for that tag. The tag must match the version
-exactly, or the build fails before anything is published. If one registry
-fails, re-run just that job from the workflow run page; a registry refuses to
-overwrite a version it already has.
-
-To build a `.vsix` locally without publishing, run `bun run package`.
-
-## Licence
-
-MIT.
+The Marketplace and Open VSX workflow accepts published releases tagged
+`jpcl/vsc/vX.Y.Z` or legacy `vX.Y.Z` and manual dispatches. Version checks
+use the extension manifest. Other editors are distributed as CI artifacts.

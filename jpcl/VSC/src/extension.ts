@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
-import { JPDecodeError, dumps, loads, type DuplicateKeys } from "jpcl-lang/core";
+import { LanguageClient } from "vscode-languageclient/node";
+import { resolveSchema } from "./schema";
+import { JPError, JPDecodeError, dumps, loads, type DuplicateKeys } from "jpcl-lang/core";
 
 import { toJson } from "./json";
 import { analyse, type OutlineSymbol } from "./outline";
@@ -13,7 +15,30 @@ const VALIDATE_DELAY_MS = 250;
 /** The token an error points at: a run of value/key characters, or one punctuation mark. */
 const ERROR_TOKEN = /~[~*]|(?:(?!~[~*])[^\s,{}[\]:])+|[,{}[\]:]/;
 
-export function activate(context: vscode.ExtensionContext): void {
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  context.subscriptions.push(vscode.commands.registerCommand("jpcl.showJson", showJson));
+  const command = settings().get<string>("server.path");
+  if (command && vscode.workspace.isTrusted) {
+    const watcher = vscode.workspace.createFileSystemWatcher("**/*.jp");
+    const client = new LanguageClient(
+      "jpcl",
+      "JPCL",
+      { command, args: ["--stdio"] },
+      {
+        documentSelector: [{ language: LANGUAGE }],
+        synchronize: { fileEvents: watcher },
+      },
+    );
+    context.subscriptions.push(watcher, client);
+    try {
+      await client.start();
+      return;
+    } catch {
+      await client.dispose();
+      watcher.dispose();
+      void vscode.window.showWarningMessage("JPCL server failed to start. Using built-in support.");
+    }
+  }
   const diagnostics = vscode.languages.createDiagnosticCollection(LANGUAGE);
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -45,7 +70,9 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     diagnostics,
     vscode.workspace.onDidOpenTextDocument(validate),
-    vscode.workspace.onDidSaveTextDocument(validate),
+    vscode.workspace.onDidSaveTextDocument(document => {
+      if (document.languageId === LANGUAGE) vscode.workspace.textDocuments.forEach(validate);
+    }),
     vscode.workspace.onDidChangeTextDocument((event) => schedule(event.document)),
     vscode.workspace.onDidCloseTextDocument((document) => {
       cancel(document);
@@ -57,7 +84,6 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerDocumentSymbolProvider(SELECTOR, { provideDocumentSymbols }),
     vscode.languages.registerFoldingRangeProvider(SELECTOR, { provideFoldingRanges }),
     vscode.languages.registerDocumentFormattingEditProvider(SELECTOR, { provideDocumentFormattingEdits }),
-    vscode.commands.registerCommand("jpcl.showJson", showJson),
     { dispose: () => timers.forEach((timer) => clearTimeout(timer)) },
   );
 
@@ -71,7 +97,13 @@ function settings(document?: vscode.TextDocument): vscode.WorkspaceConfiguration
 }
 
 function parse(document: vscode.TextDocument) {
+  const root = vscode.workspace.isTrusted && document.uri.scheme === "file"
+    ? vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
+    : undefined;
   return loads(document.getText(), {
+    resolveSchema: reference => resolveSchema(document.fileName, root, reference, path =>
+      vscode.workspace.textDocuments.find(entry => entry.uri.fsPath === path)?.getText()
+    ),
     duplicateKeys: settings(document).get<DuplicateKeys>("duplicateKeys", "error"),
   });
 }
@@ -83,10 +115,11 @@ function check(document: vscode.TextDocument): vscode.Diagnostic[] {
     parse(document);
     return [];
   } catch (error) {
-    if (!(error instanceof JPDecodeError)) throw error;
-    const start = document.positionAt(error.pos);
+    if (!(error instanceof JPError)) throw error;
+    const syntax = error instanceof JPDecodeError && error.filename === null;
+    const start = document.positionAt(syntax ? error.pos : Math.max(0, document.getText().indexOf("~schema")));
     const range = document.getWordRangeAtPosition(start, ERROR_TOKEN) ?? new vscode.Range(start, start);
-    const diagnostic = new vscode.Diagnostic(range, error.rawMessage, vscode.DiagnosticSeverity.Error);
+    const diagnostic = new vscode.Diagnostic(range, syntax ? error.rawMessage : error.message, vscode.DiagnosticSeverity.Error);
     diagnostic.source = "jpcl";
     return [diagnostic];
   }
@@ -168,10 +201,11 @@ function provideDocumentFormattingEdits(
   try {
     data = parse(document);
   } catch (error) {
-    if (error instanceof JPDecodeError) return []; // the diagnostic already explains why
+    if (error instanceof JPError) return []; // the diagnostic already explains why
     throw error;
   }
 
+  if (/\?\s*:|^\s*\[string\]/m.test(text)) return [];
   const config = settings(document);
   if (analyse(text).comments.length && !config.get("format.allowDroppingComments", false)) {
     void vscode.window
@@ -209,10 +243,8 @@ async function showJson(): Promise<void> {
   try {
     data = parse(editor.document);
   } catch (error) {
-    if (!(error instanceof JPDecodeError)) throw error;
-    void vscode.window.showErrorMessage(
-      `JPCL: cannot preview, line ${error.line}, column ${error.col}: ${error.rawMessage}`,
-    );
+    if (!(error instanceof JPError)) throw error;
+    void vscode.window.showErrorMessage("JPCL: cannot preview. " + error.message);
     return;
   }
   const preview = await vscode.workspace.openTextDocument({ language: "json", content: `${toJson(data)}\n` });

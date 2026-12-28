@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Bundle JPCL 3 for schema diagnostics, formatting and JSON preview.
+- Add the optional `jpcl.server.path` setting for a local language server.
+
 ## 2.0.0
 
 - Comments now use `~~` for a line comment and `~* ... *~` for a block

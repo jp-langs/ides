@@ -1,0 +1,9 @@
+{
+  "clients": {
+    "jpcl": {
+      "enabled": true,
+      "command": ["jpcl-lsp", "--stdio"],
+      "selector": "source.jpcl"
+    }
+  }
+}

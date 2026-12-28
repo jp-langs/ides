@@ -13,7 +13,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  vscode:
+    defaults:
+      run:
+        working-directory: jpcl/VSC
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -42,5 +45,27 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: vsix
-          path: "*.vsix"
+          path: "jpcl/VSC/*.vsix"
+          if-no-files-found: error
+
+  editors:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and verify editor archives
+        run: python3 scripts/package-editors.py
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+      - name: Test Vim and Neovim
+        run: |
+          vim -Nu NONE -n -es -S tests/editor.vim
+          nvim --headless -u NONE -n -S tests/editor.vim
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jpcl-editors
+          path: artifacts/*
           if-no-files-found: error

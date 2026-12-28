@@ -1,5 +1,3 @@
-node_modules
-dist
-*.vsix
-.vscode-test
-.DS_Store
+# .gitignore
+/artifacts/
+/nvim.log

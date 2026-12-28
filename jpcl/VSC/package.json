@@ -8,10 +8,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/jpcl-lang/jpcl-vscode.git"
+    "directory": "jpcl/VSC",
+    "url": "https://github.com/jp-langs/ides.git"
   },
   "bugs": {
-    "url": "https://github.com/jpcl-lang/jpcl-vscode/issues"
+    "url": "https://github.com/jp-langs/ides/issues"
   },
   "engines": {
     "vscode": "^1.90.0"
@@ -116,12 +117,18 @@
           "type": "boolean",
           "default": false,
           "description": "Allow Format Document on files that contain comments. The formatter rewrites the whole file and cannot keep comments, so they are removed."
+        },
+        "jpcl.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Optional jpcl-lsp executable path. Reload the window after changing. Uses the built-in provider when empty."
         }
       }
     }
   },
   "scripts": {
-    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.js",
+    "build": "node scripts/icons.mjs && esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.js",
     "typecheck": "tsc",
     "test": "bun test && npm run test:grammar",
     "test:grammar": "vscode-tmgrammar-snap \"test/grammar/*.jp\"",
@@ -134,8 +141,9 @@
     "@types/vscode": "1.90.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
-    "jpcl-lang": "^2.1.0",
+    "jpcl-lang": "^3.0.0",
     "typescript": "^7.0.2",
+    "vscode-languageclient": "9",
     "vscode-tmgrammar-test": "^0.1.3"
   },
   "trustedDependencies": [
