@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 3.0.0
 
 - Bundle JPCL 3 for schema diagnostics, formatting and JSON preview.
+- Quote the key `"~schema"` to store it as ordinary data. An unquoted `~schema` now declares a schema.
 - Add the optional `jpcl.server.path` setting for a local language server.
 
 ## 2.0.0
